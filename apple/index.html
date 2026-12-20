@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dawn Orchards · 拂晓果园</title>
+<link rel="stylesheet" href="orchard.css">
+</head>
+<body>
+<section id="home">
+<header>
+<a href="#home" class="brand" lang="en"><svg viewBox="0 0 52 48" aria-hidden="true"><path fill="currentColor" d="M24 15C9 7 1 19 7 33s13 13 19 11c9 3 16 0 20-14 4-16-9-20-18-15 0-6 7-8 10-10l-3-3c-5 3-8 6-9 10C25 3 17 2 9 2c2 8 6 11 15 13"/><path stroke="var(--cream)" fill="none" stroke-width="2" d="M18 19q-9 2-6 12"/></svg>Dawn Orchards</a>
+<nav><a href="#pick" data-i="fruit">当季鲜果</a><button data-i="faq" data-info="answers">常见问题</button><button data-i="contact" data-info="details">联系我们</button></nav>
+<button id="lang" lang="en" aria-label="Switch to English">EN</button>
+</header>
+<div class="hero">
+<img src="orchard.webp" alt="" fetchpriority="high">
+<h1 data-i="headline">清晨摘下的<br>新鲜滋味。</h1>
+</div>
+<div class="intro">
+<p data-i="story">我们在山谷里经营着一座小小的果园，每天天刚亮就沿着树行挑选成熟的青苹果，趁着果皮上还带着露水，把这一季的清甜装进纸箱。我们的果园全天候接受预订，你也可以亲手摘下一颗尝尝。</p>
+<a class="pick-link" href="#pick"><span data-i="choose">选购鲜果</span><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2v19M4 13l8 8 8-8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
+</div>
+</section>
+<main id="pick" tabindex="-1">
+<div id="bough">
+<svg viewBox="0 0 1200 230" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<defs>
+ <linearGradient id="wood" x2="0.12" y2="1"><stop stop-color="#361d0c"/><stop offset=".35" stop-color="#956039"/><stop offset=".69" stop-color="#66391c"/><stop offset="1" stop-color="#341b09"/></linearGradient>
+ <linearGradient id="green" x2=".31" y2="1"><stop stop-color="#17360d"/><stop offset=".53" stop-color="#537b16"/><stop offset="1" stop-color="#95b839"/></linearGradient>
+ <g id="leaf"><path d="M0 0Q39-52 127-19Q73 34 0 0" fill="url(#green)"/><path d="M1 0Q63-4 127-19M33-3l16-17M55-6l17-17M71-8l17-14M35-3l24 10M56-6l22 8M74-9l16 4" stroke="#c3d567" stroke-opacity=".48" stroke-width="1.25" fill="none"/></g>
+ <filter id="bark"><feTurbulence baseFrequency=".06 .37" numOctaves="3" result="grain"/><feComposite in="grain" in2="SourceGraphic" operator="in" result="cut"/><feBlend in="SourceGraphic" in2="cut" mode="multiply"/></filter>
+</defs>
+<path d="M-10 58Q212 57 351 126T568 176L623 212 681 211 823 164 931 140 1129 83 1210 82 1210 88 1124 94 945 151 828 178 682 223 608 222 558 198Q487 223 341 156T-10 108Z" fill="url(#wood)" filter="url(#bark)"/>
+<path d="M388 158Q425 100 497 72M674 219Q710 185 748 93M819 174Q906 195 979 178M210 94Q210 134 273 185" stroke="#5d3918" stroke-width="6" fill="none"/>
+<use href="#leaf" transform="translate(402 133) rotate(-114) scale(1.32)"/><use href="#leaf" transform="translate(479 80) rotate(-30)"/><use href="#leaf" transform="translate(444 103) rotate(18) scale(1.43)"/>
+<use href="#leaf" transform="translate(342 138) rotate(148) scale(1.43)"/><use href="#leaf" transform="translate(204 89) rotate(126) scale(1.7)"/><use href="#leaf" transform="translate(273 184) rotate(27)"/>
+<use href="#leaf" transform="translate(698 190) rotate(-91) scale(1.14)"/><use href="#leaf" transform="translate(748 96) rotate(-28) scale(1.38)"/><use href="#leaf" transform="translate(730 135) rotate(-1) scale(1.18)"/>
+<use href="#leaf" transform="translate(870 164) rotate(67) scale(1.35)"/><use href="#leaf" transform="translate(961 181) rotate(29) scale(1.25)"/><use href="#leaf" transform="translate(822 173) rotate(135) scale(1.05)"/>
+<use href="#leaf" transform="translate(377 159) rotate(59) scale(1.45)"/><use href="#leaf" transform="translate(540 194) rotate(177) scale(1.27)"/><use href="#leaf" transform="translate(275 112) rotate(-120) scale(1.8)"/>
+</svg>
+</div>
+<canvas id="screen" aria-hidden="true"></canvas>
+<button id="apple" aria-label="摘下青苹果"></button>
+<a id="up" href="#home" aria-label="返回果园"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 22V2M4 10l8-8 8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+<button id="reset" hidden>Reset</button>
+</main>
+<dialog><button id="close" aria-label="关闭">×</button><h2></h2><p></p><a class="pick-link" href="#pick" data-i="choose">选购鲜果</a></dialog>
+<script src="orchard.js"></script>
+</body></html>
