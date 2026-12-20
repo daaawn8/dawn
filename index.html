@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dawn • Orchard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bg,#fff5d8);color:var(--ink,#152d99);font:16px Arial,sans-serif}button,input,textarea{font:inherit;color:inherit}button{background:none;border:1px solid;border-radius:30px;padding:10px 18px;cursor:pointer}button:hover,.solid{background:var(--ink);color:var(--bg)}header,footer,nav,label{display:flex;align-items:center;justify-content:space-between}header,footer{margin:0 5%;padding:18px 0;border-bottom:2px solid}header b{font:italic bold 38px Georgia;letter-spacing:-3px}small,footer{font: bold 12px monospace;letter-spacing:1px}main{display:grid;grid-template-columns:54% 46%;align-items:center;min-height:calc(100svh - 165px);overflow:hidden}#scene{position:relative;width:100%;aspect-ratio:1.1;max-height:78vh;display:grid;place-items:center}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}#scene:after{content:'';position:absolute;bottom:5%;width:54%;height:9%;background:radial-gradient(ellipse,#502d1540,transparent 68%);z-index:-1}article{padding:36px 9% 36px 0}h1{font:italic bold clamp(72px,9vw,158px)/.84 Georgia;letter-spacing:-.08em;margin:28px 0 32px;white-space:pre-line}p{line-height:1.8;max-width:420px;white-space:pre-line}nav{justify-content:start;gap:14px;margin-top:28px}.solid{font-weight:bold;padding:14px 28px}footer{border-top:2px solid;border-bottom:0}#code{background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 9px,currentColor 9px 11px,transparent 11px 12px);width:105px;height:29px}aside{position:fixed;right:1rem;top:78px;max-height:calc(100dvh - 90px);overflow:auto;width:min(330px,94vw);background:white;color:#192451;padding:18px;border:2px solid;box-shadow:5px 6px;border-radius:16px;z-index:5}label{margin:9px 0;font-size:14px}input[type=color]{border:none;width:64px}input[type=range]{width:156px}textarea{width:100%;resize:vertical;padding:6px}aside button{padding:7px 10px;font-size:14px}.tools{display:flex;flex-wrap:wrap;gap:6px}#tag{position:absolute;pointer-events:none;font:bold 15px Georgia;text-align:center;line-height:1.1;background:#ffe483;color:#192689;border:3px double;padding:9px 18px;border-radius:100%;transform:rotate(-22deg);top:55%;left:58%}button:disabled{opacity:.4} @media(max-width:750px){main{display:block}#scene{height:43svh;aspect-ratio:auto}article{padding:12px 7% 30px}header small,footer span{display:none}header{padding:10px 0}h1{font-size:15vw;white-space:normal;margin:14px 0}nav{margin-top:12px}p{font-size:14px}#tag{font-size:12px}footer{font-size:10px}}
+</style>
+<header><b>dawn orchards</b><small>FRESHLY PICKED &nbsp; ✳ &nbsp; EST. 2026</small><button id="edit">调视觉</button></header>
+<main><div id="scene"><canvas aria-label="可拖动旋转的青苹果"></canvas><div id="tag">dawn<br>✳ 4017 ✳</div></div>
+<article><small id="counter"></small><h1 id="title"></h1><p id="copy"></p><nav><button class="solid" id="next"></button><button id="back">上一步</button><button id="reset">复原</button></nav></article></main>
+<footer><div id="code"></div><span>PRODUCT OF DAWN &nbsp; / &nbsp; HAND PICKED</span> 拖动旋转 · 点击苹果继续</footer>
+<aside hidden><label><strong>果园试色间</strong><button id="close">关闭</button></label><div class="tools" id="themes"></div><div id="fields"></div>
+<label>当前标题</label><textarea id="heading" rows="2"></textarea><label>当前文案</label><textarea id="words" rows="3"></textarea><div class="tools"><button id="save">下载我的版本</button><button id="defaults">恢复默认设计</button></div></aside>
+<script id="prefs" type="application/json">{}</script>
+<script>
+const PI=Math.PI,T=2*PI,{sin,cos,pow,max,min,abs,sqrt}=Math,cl=x=>max(0,min(1,x)),ease=x=>cl(x)**2*(3-2*cl(x))
+const defaults={bg:'#fff5d8',ink:'#182e9d',skin:'#9fd124',shine:65,zoom:100,speed:100,light:40,tilt:12,
+titles:['Pick me.','Granny\nSmith','Under\nthe skin','One by\none','The core.'],
+words:['本季只卖一种苹果。请挑一颗，看看里面装了什么。','这颗青苹果在树上挂了很久。今天，它决定自己滚下来。','我把一些没讲完的故事，藏在一整条卷起来的果皮里。','掰开一瓣，再掰开一瓣。每一瓣都有一个不同的夏天。','剩下的这几颗籽，够我再种一座果园。']}
+let opt=structuredClone(defaults),angle=0,stage=0,meshes=[]
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))
+function mesh(name,color,m,n,fn,shine=0){
+ let pts=[],faces=[]
+ for(let i=0;i<=m;i++)for(let j=0;j<=n;j++){
+ let p=fn(i/m,j/n),a=pts.length,b=a+n+1;pts.push(p)
+ if(i<m&&j<n)faces.push([a,b,a+1],[a+1,b,b+1])
+ }
+ meshes.push({name,color,pts,faces,shine})
+}
+function model(s){
+ meshes=[]
+ let fall=ease(s),scale=(.69+.31*fall)*opt.zoom/100,x0=-.15*(1-fall),y0=.31*(1-fall)-.21*sin(PI*fall),roll=-.55*(1-fall)+.16*sin(fall*PI*2),pitch=opt.tilt*PI/180,yaw=angle+fall*.46
+ function pos(x,y,z){
+ let X=x*cos(yaw)+z*sin(yaw),Z=z*cos(yaw)-x*sin(yaw),Y=y*cos(pitch)-Z*sin(pitch)
+ return [x0+scale*(X*cos(roll)-Y*sin(roll)),y0+scale*(X*sin(roll)+Y*cos(roll)),scale*(y*sin(pitch)+Z*cos(pitch))]
+ }
+ const surf=(v,a,k=1)=>{
+ let t=PI*v,c=cos(t),r=sin(t)*(1+.125*c)*(1+.021*cos(5*a)*(.4+c*c))*k
+ return [r*cos(a),k*(.96*c-.245*max(0,c)**21+.14*max(0,-c)**15+.018*cos(5*a)*c**6),r*sin(a)]}
+ const flesh='#ffeeb4'
+ for(let j=0;j<8;j++){
+ let d=s<2.38?.24*ease((s-2)/.38):.24+.76*cl((s-2.38)*4-j*.21),a=j*T/8,b=a+T/16
+ if(d>=1)continue
+ function wedge(u,v,f=1){
+ let [x,y,z]=surf(v,a+u*T/8,.992),r=sqrt(x*x+z*z),ri=min(.17,r);r=ri+(r-ri)*f
+ let A=a+u*T/8,h=r*cos(A-b),w=r*sin(A-b),R=h*cos(d)+y*sin(d)+d*.85
+ return pos(R*cos(b)-w*sin(b),y*cos(d)-h*sin(d)-3*d*d,R*sin(b)+w*cos(b))}
+ mesh('Slice '+j,flesh,12,48,wedge)
+ for(let u of [0,1])mesh('Cut '+j+'-'+u,'#ffedbd',4,48,(f,v)=>wedge(u,v,f))
+ }
+ let peel=cl(s-1)
+ if(peel<1)mesh('Spiral',opt.skin,420,10,(u,w)=>{
+ let h=6.5*u, v=cl((h+w-1)/5.5),a=T*h, [x,y,z]=surf(v,a)
+ let q=max(0,peel*1.20-u-.006)
+ let r=1+min(.43,q*2.9)
+ return pos(x*r+.45*sin(q*6),y-1.85*q-9*q*q,z*r)
+ },1)
+ mesh('Core','#f3da95',48,36,(u,v)=>{
+ let r=.149+.046*sin(PI*v)**6+.138*(2*v-1)**8
+ return pos(r*cos(T*u),1.42*(v-.51),r*sin(T*u))})
+ for(let i=0;i<5;i++)mesh('Pip '+i,'#54250e',14,14,(u,v)=>{
+ let a=T*i/5+.25,r=.047*sin(v*PI)*(1-.42*cos(v*PI))
+ return pos(.186*cos(a)+r*cos(T*u),.11*cos(PI*v)+.055*cos(i*3),.186*sin(a)+r*sin(T*u))},.5)
+ mesh('Stalk','#76441d',16,16,(u,v)=>pos(.18*v*v+.035*cos(T*u),.65+.55*v,.035*sin(T*u)))
+ mesh('Leaf','#478520',40,12,(u,v)=>{
+ let w=(2*v-1)*sin(PI*u)**.8
+ return pos(.095-.94*u,1.035+.17*u+.13*sin(PI*u)+w*.21-.06*abs(w),w*.21+.25*u)},.35)
+ if(s<1)mesh('Branch','#664722',36,12,(u,v)=>[3*u-1.8,.935+.035*sin(3*u)+fall*1.3+.064*sin(T*v),-.31+.064*cos(T*v)])
+ return meshes
+}
+function render(s,W,H,pixels){
+ let depth=new Float32Array(W*H).fill(-100),K=min(W,H)*.325
+ let lx=-opt.light/85,ly=.67,lz=.63,L=Math.hypot(lx,ly,lz)
+ for(let {pts,faces,color,shine,name} of model(s)){
+ let N=pts.map(()=>[0,0,0]),base=rgb(color)
+ for(let [i,j,k] of faces){
+ let a=pts[i],b=pts[j],c=pts[k],x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=c[0]-a[0],Y=c[1]-a[1],Z=c[2]-a[2]
+ for(let v of [N[i],N[j],N[k]]){v[0]+=y*Z-z*Y;v[1]+=z*X-x*Z;v[2]+=x*Y-y*X}
+ }
+ for(let v of N){let l=Math.hypot(...v)||1;for(let i=0;i<3;i++)v[i]/=l}
+ let screen=pts.map(([x,y,z])=>[W*.5+x*K,H*.54-y*K,z])
+ for(let [i,j,k] of faces){
+ let [x,y,z]=screen[i],[a,b,c]=screen[j],[d,e,f]=screen[k],A=a-x,B=b-y,D=d-x,E=e-y,t=A*E-B*D
+ if(abs(t)<1e-7)continue
+ let x1=max(0,Math.ceil(min(x,a,d))),x2=min(W-1,max(x,a,d)),y2=min(H-1,max(y,b,e)),n=N[i],m=N[j],o=N[k]
+ for(let Y=max(0,Math.ceil(min(y,b,e)));Y<=y2;Y++)for(let X=x1;X<=x2;X++){
+ let u=((X-x)*E-(Y-y)*D)/t,v=((Y-y)*A-(X-x)*B)/t,w=1-u-v
+ if(min(u,v,w)<-.00001)continue
+ let h=w*z+u*c+v*f,r=Y*W+X
+ if(h<depth[r])continue
+ depth[r]=h
+ let nx=n[0]*w+m[0]*u+o[0]*v,ny=n[1]*w+m[1]*u+o[1]*v,nz=n[2]*w+m[2]*u+o[2]*v
+ if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+ let light=(nx*lx+ny*ly+nz*lz)/L,g=cl((light+nz)/sqrt(2+2*lz/L)),spec=shine*opt.shine*(1.9*g**58+.37*g**10+.42*(1-nz)**4)
+ let noise=((r*16807%127)/127-.5)*6
+ if(name==="Spiral"&&sin(r*97.351+sin(r)*30)>.9993)noise+=55
+ let lum=.66+.43*light+.12*ny+.13*(1-nz)**3
+ for(let l=0;l<3;l++)pixels[r*4+l]=base[l]*lum+spec+noise+(l===2?12:0)+max(0,light)**3*20
+ pixels[r*4+3]=255
+ }
+ }
+ }
+}
+const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d')
+Object.assign(opt,JSON.parse($('#prefs').textContent))
+let progress=0,raf=0,startX,oldAngle,drag=false
+function draw(){
+ let rect=cv.getBoundingClientRect(),k=min(raf||startX!=null?390:860,max(rect.width,rect.height)*devicePixelRatio)/max(rect.width,rect.height)
+ cv.width=max(1,Math.round(rect.width*k));cv.height=max(1,Math.round(rect.height*k))
+ let im=ctx.createImageData(cv.width,cv.height);render(progress,cv.width,cv.height,im.data);ctx.putImageData(im,0,0)
+ $('#tag').hidden=progress<.99||progress>1.01||abs(angle)>.3
+}
+function display(){
+ for(let key of ['bg','ink'])document.body.style.setProperty('--'+key,opt[key])
+ $('#title').textContent=$('#heading').value=opt.titles[stage]
+ $('#copy').textContent=$('#words').value=opt.words[stage]
+ $('#counter').textContent='0'+(stage+1)+' / 05     ✳     '+['ORCHARD','WHOLE','PEELED','SLICED','SEEDS'][stage]
+ $('#next').textContent=['摘下苹果','旋开果皮','分开果肉','只留果核','再摘一颗'][stage]
+ $('#back').disabled=stage===0
+}
+function go(to){
+ cancelAnimationFrame(raf);stage=to;display()
+ let from=progress,end=[0,1,2,2.38,3][to],t=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches?0:(to===2?1800:1050)*100/opt.speed
+ function tick(now){
+ let q=dur?cl((now-t)/dur):1;progress=from+(end-from)*ease(q)
+ raf=q<1?requestAnimationFrame(tick):0;draw()
+ }
+ tick(t)
+}
+$('#next').onclick=()=>go((stage+1)%5);$('#back').onclick=()=>go(max(0,stage-1));$('#reset').onclick=()=>{angle=0;go(0)}
+cv.onpointerdown=e=>{startX=e.clientX;oldAngle=angle;drag=false;cv.setPointerCapture(e.pointerId)}
+cv.onpointermove=e=>{if(startX==null)return;let d=e.clientX-startX;if(abs(d)>4)drag=true;if(drag){angle=oldAngle+d*.013;draw()}}
+cv.onpointerup=()=>{startX=null;if(!drag)$('#next').click();else draw()}
+cv.onpointercancel=()=>{startX=null;draw()}
+const panel=$('aside')
+$('#edit').onclick=()=>panel.hidden=!panel.hidden;$('#close').onclick=()=>panel.hidden=true
+function controls(){
+ $('#fields').replaceChildren()
+ for(let [key,text,a,b] of [['skin','果皮'],['bg','背景'],['ink','文字'],['shine','光泽',0,130],['zoom','大小',70,126],['tilt','镜头俯仰',-32,35],['light','光源方向',-100,100],['speed','动画速度',35,220]]){
+ let el=document.createElement('input'),label=document.createElement('label')
+ el.type=a==null?'color':'range';if(a!=null){el.min=a;el.max=b}
+ el.value=opt[key];el.oninput=()=>{opt[key]=a==null?el.value:+el.value;display();draw()}
+ label.append(text,el);$('#fields').append(label)
+ }
+ display();draw()
+}
+for(let [name,bg,ink,skin] of [['果摊','#fff5d8','#182e9d','#9fd124'],['暗房','#16131e','#ffccdc','#db203c'],['汽水','#c0e7ff','#133b2e','#fdae21']]){
+ let btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{Object.assign(opt,{bg,ink,skin});controls()};$('#themes').append(btn)
+}
+$('#heading').oninput=e=>$('#title').textContent=opt.titles[stage]=e.target.value
+$('#words').oninput=e=>$('#copy').textContent=opt.words[stage]=e.target.value
+$('#defaults').onclick=()=>{opt=structuredClone(defaults);controls()}
+$('#save').onclick=()=>{
+ let root=document.documentElement.cloneNode(true)
+ root.querySelector('#prefs').textContent=JSON.stringify(opt).replaceAll('<','\\u003c')
+ root.querySelector('aside').hidden=true
+ for(let q of ['#themes','#fields'])root.querySelector(q).replaceChildren()
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>'+root.outerHTML],{type:'text/html'}));a.download='dawn-'+Date.now()+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+window.onresize=draw;controls()
+</script></html>
