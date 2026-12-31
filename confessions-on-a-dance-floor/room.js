@@ -1,5 +1,10 @@
 'use strict';
-const G=ctx('club'),pi=Math.PI,tau=2*pi,{sin,cos,abs,floor}=Math;
+let G=ctx('club');
+const pi=Math.PI,tau=2*pi,{sin,cos,abs,floor}=Math;
+// WKWebView, iOS Safari and touch phones benefit from smaller surfaces.
+const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const compactDevice=appleMobile||matchMedia('(pointer: coarse)').matches;
+if(compactDevice)document.body.classList.add('compact-render');
 const R=(...a)=>rect(G,...a),E=(...a)=>ell(G,...a),P=(...a)=>poly(G,...a),D=(...a)=>dot(G,...a),H=(...a)=>heart(G,...a);
 const edge='#260f40',white='#fff7ec',gold='#ffed8a',hot='#ff63b9',ice='#81fff3';
 let W,C,F,Y,mobile,mirrorX=0,theme=0,spin=0,shine=0,beat=0,pulse=0;
@@ -28,7 +33,9 @@ function place(id,x,y,w,h){
 let radius,by,sx,animalX,animalY,feet;
 function sizeRoom(){
  mobile=matchMedia('(max-aspect-ratio:4/5)').matches;
- W=G.canvas.width=mobile?260:480;Y=G.canvas.height=mobile?342:236;C=W/2;
+ W=mobile?260:480;Y=mobile?342:236;
+ if(G.canvas.width!==W||G.canvas.height!==Y){G.canvas.width=W;G.canvas.height=Y}
+ C=W/2;
  F=mobile?203:136;by=mobile?63:36;radius=mobile?30:23;sx=mobile?27:45;
  mirrorX=0;animalX=mobile?45:115;animalY=mobile?266:202;feet=mobile?321:221;
  place('cats',C,feet-35,mobile?117:128,86);place('bunny',animalX,animalY-35,76,87);
@@ -155,8 +162,20 @@ function booth(t){
  H(-11,-18,1.52,hot,white,'#ffd5eb');D(-4,-12,2,white);
  G.restore();
 }
+// Cache the expensive pixel skyline, floor polygons and rig until the
+// theme, viewport or floor beat changes instead of rebuilding them every frame.
+const roomBackdrop=document.createElement('canvas');
+let backdropKey='';
 function drawRoom(t){
- pal=styles[look][0];panorama(t);floorTiles(t);rig(t);
+ pal=styles[look][0];
+ const key=W+':'+Y+':'+look+':'+floor(beat/2);
+ if(key!==backdropKey){
+  if(roomBackdrop.width!==W||roomBackdrop.height!==Y){roomBackdrop.width=W;roomBackdrop.height=Y}
+  const live=G;G=roomBackdrop.getContext('2d');
+  try{panorama(t);floorTiles(t);rig(t);backdropKey=key}finally{G=live}
+ }
+ G.drawImage(roomBackdrop,0,0);
+
  for(let s of [-1,1]){lamp(t,s,0);lamp(t,s,1);speaker(s===1?sx:W-sx,F+7,t)}
  reflected(t);mirror(t);booth(t)
 }

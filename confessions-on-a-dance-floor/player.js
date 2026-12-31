@@ -14,7 +14,7 @@ for(const item of [collection,...tracks]){
 const localImports=new WeakSet();
 // Keep the short loops seekable even on hosts without HTTP range support.
 // Stream the longer track only when selected.
-for(const item of tracks.slice(0,2)){
+for(const item of compactDevice?[]:tracks.slice(0,2)){
  item.ready=fetch(item.src).then(response=>{
   if(!response.ok)throw Error();
   return response.blob()
@@ -315,13 +315,16 @@ document.addEventListener('keydown',e=>{
  }
 });
 function resize(){sizeRoom();layoutCast();paintWave()}
-window.addEventListener('resize',resize);
+let resizePending=false;
+window.addEventListener('resize',()=>{if(!resizePending){resizePending=true;requestAnimationFrame(()=>{resizePending=false;resize()})}});
 resize();
-let prevTime=0,oldFrame=-1,t=0,steps=0;
+let prevTime=0,oldFrame=-1,t=0,steps=0,lastDisc=-1,lastWave=-1;
+document.addEventListener('visibilitychange',()=>{prevTime=0;oldFrame=-1;lastDisc=lastWave=-1;});
 function frame(now){
  requestAnimationFrame(frame);
- if(now-prevTime<1000/32)return;
- let dt=Math.min(.08,(now-prevTime)/1000);prevTime=now;t+=dt;
+ if(document.hidden)return;
+ if(now-prevTime<1000/(smallSprites?23:32))return;
+ let dt=prevTime?Math.min(.12,(now-prevTime)/1000):.04;prevTime=now;t+=dt;
  let playing=!song.paused&&song.readyState>=2;
  if(playing&&meter)meter.getByteFrequencyData(bins);
  let bass=playing&&meter?(bins[0]+bins[1]+bins[2])/765:0;
@@ -334,8 +337,11 @@ function frame(now){
   mirrorX*=Math.exp(-5*dt);if(abs(mirrorX)<.1)mirrorX=0
  }
  if(drag||mirrorX!==0||ball.style.left!=='50%')place('ball',C+mirrorX,by-abs(mirrorX)*.095,radius*2+10,radius*2+10);
- drawRoom(t);drawDancers(t);glitter(dt);paintWave();turnDisc(t);
- const f=floor(t*8);
+ drawRoom(t);drawDancers(t);glitter(dt);
+ const df=floor(t*(smallSprites?12:32)),wf=floor(t*(smallSprites?10:32));
+ if(df!==lastDisc){turnDisc(t);lastDisc=df}
+ if(wf!==lastWave){paintWave();lastWave=wf}
+ const f=floor(t*(smallSprites?5:8));
  if(f!==oldFrame){
   wallpaper(f);trinkets(f);if($('march').clientWidth)parade(steps);oldFrame=f
  }

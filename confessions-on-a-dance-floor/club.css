@@ -175,3 +175,8 @@ main{width:min(87vw,142svh);padding-block:10svh 3svh}.trim,.ducks{display:none}#
 #playlist .songRow .removeLocal{justify-content:center;padding:0;color:#831754}
 #playlist .removeLocal svg{width:17px;height:17px;filter:none}
 #playlist .songRow .removeLocal:hover{background:#ffb7d3}
+
+/* Avoid extra filtered full-canvas GPU surfaces in mobile WebKit. */
+body.compact-render #cast,body.compact-render #club,body.compact-render #cd{filter:none}
+
+@media(max-aspect-ratio:4/5){html{overflow-x:hidden}main{max-width:92vw}}

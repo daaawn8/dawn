@@ -32,7 +32,7 @@ function detectGrid(samples,rate){
  return best>.005?{bpm,phase}:null
 }
 async function analyse(item){
- if(!ac||!item.file||item.pending||item.grids||item.file.size>65e6||song.duration>720)return;
+ if(compactDevice||!ac||!item.file||item.pending||item.grids||item.file.size>65e6||song.duration>720)return;
  item.pending=true;
  try{
   const audio=await ac.decodeAudioData(await item.file.arrayBuffer());
@@ -43,7 +43,7 @@ async function analyse(item){
    const from=Math.max(0,Math.min(start-6,audio.duration-20));
    let grid=detectGrid(samples.subarray(Math.round(rate*from),Math.round(rate*(from+20))),rate);
    if(grid)grid.phase+=from*grid.bpm/60;
-   grids.push(grid||grids.at(-1));
+   grids.push(grid||grids[grids.length-1]);
    await new Promise(resolve=>setTimeout(resolve,10))
   }
  }catch{}finally{item.pending=false}
@@ -78,7 +78,7 @@ function liveTempo(time,delta,reset){
  average+=(bass-average)*Math.min(1,delta*6);
  const hit=bass>average+.06&&bass>lastBass+.035&&bass>.25;
  lastBass=bass;
- if(!hit||time-(livePeaks.at(-1)??-1)<.25)return liveGrid;
+ if(!hit||time-(livePeaks[livePeaks.length-1]??-1)<.25)return liveGrid;
  livePeaks.push(time);livePeaks=livePeaks.filter(x=>time-x<12);
  if(livePeaks.length<6)return liveGrid;
  let best=0;
