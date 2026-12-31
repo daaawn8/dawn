@@ -1,9 +1,18 @@
 'use strict';
 let catJump=0,bunnyJump=0,dogJump=0,shades=true,pose=-1,lastPose=-1;
+// Original loop + three original button gestures, with cueing as a fourth,
+// not a replacement. Finish the current gesture before a queued click.
+let djTime=0,djBeatOrigin=0,djCueAt=-1,djCueFrom=0,djCueWanted=false,djQueued=0,djNextCue=18;
+function nextDJGesture(){
+ lastPose=(lastPose+1)%4;
+ if(lastPose===3){pose=-1;djCueWanted=true;requestSprite('cue',true)}
+ else pose=0;
+ djNextCue=djTime+18
+}
 function poseDJ(){
- let next=floor(Math.random()*3);
- if(next===lastPose)next=(next+1+floor(Math.random()*2))%3;
- lastPose=next;pose=0;burst(C,F-60,9)
+ if(pose>=0||djCueAt>=0||djCueWanted)djQueued=Math.min(4,djQueued+1);
+ else nextDJGesture();
+ burst(C,F-60,9)
 }
 $('dj').onclick=poseDJ;
 $('shades').onclick=()=>{
@@ -41,7 +50,7 @@ const styles=[palettes,[
 const cast=ctx('cast'),buttons=[...document.querySelectorAll('[data-look]')],options=[...document.querySelectorAll('[data-pet]')];
 const smallSprites=compactDevice||matchMedia('(max-width: 760px)').matches;
 let look=-1,guest='',guestX,guestY,arrival=0,requested=0,bank=null;
-const spriteNames=['cats','dj','djCool','bun','dog','seal','bear'];
+const spriteNames=['cats','dj','djCool','bun','dog','seal','bear','cue'];
 const wardrobeNames=['seal','bear','bun','dog'];
 // At most two atlases are loading concurrently, and only the selected look
 // is kept in memory. Larger atlases never need to be decoded on an iPhone.
@@ -91,7 +100,8 @@ function drain(group){
   const timer=r.timer=setTimeout(()=>finish(false),12000);
   im.onload=()=>finish(true);im.onerror=()=>finish(false);
   im.decoding='async';
-  im.src='./pets/'+(smallSprites&&(r.name==='cats'||r.name.startsWith('dj'))?'mobile/':'')+group.look+r.name+'.webp'+(r.tries>1?'?retry=1':'');
+  const path=r.name==='cue'?'cue/'+group.look:(smallSprites&&(r.name==='cats'||r.name.startsWith('dj'))?'mobile/':'')+group.look+r.name;
+  im.src='./pets/'+path+'.webp'+(r.tries>1?'?retry=1':'');
  }
 }
 function readySprite(name){
@@ -119,6 +129,7 @@ function choose(i){
  if(!styles[i])return;
  requested=i;
  if(look===i&&bank)return;
+ if(bank){djCueAt=-1;djCueWanted=false;djNextCue=djTime+18}
  disposeBank(bank);
  look=i;theme=i===1?1:0;document.body.dataset.mode=i;
  bank={look:i,records:{},queue:[],running:0,disposed:false};
@@ -166,73 +177,88 @@ function sprite(name,x,y,b,scale=1){
  try{cast.drawImage(im,w*(idx%10),h*floor(idx/10),w,h,x-width/2,top,width,height);return true}
  catch{return false}
 }
-// Keep the original penguin's shaded face, headphones and belly texture.
-// Replace the old fixed flippers with a curved shoulder-elbow-wrist rig.
-// All coordinates share the deck's coordinate system, so the tip stays
-// on the platter even when the stage changes between phone and desktop.
-function flipper(root,elbow,wrist,scale){
- const g=cast;
- const normal=(a,b)=>{let d=Math.hypot(b.x-a.x,b.y-a.y)||1;return {x:-(b.y-a.y)/d,y:(b.x-a.x)/d}};
- const n1=normal(root,elbow),n2=normal(elbow,wrist);
- const l=Math.hypot(n1.x+n2.x,n1.y+n2.y)||1;
- const ne={x:(n1.x+n2.x)/l,y:(n1.y+n2.y)/l};
- const off=(p,n,k)=>[p.x+n.x*k*scale,p.y+n.y*k*scale];
- const a=off(root,n1,10),b=off(elbow,ne,7.3),c=off(wrist,n2,2.1);
- const d=off(wrist,n2,-2.1),e=off(elbow,ne,-7.3),f=off(root,n1,-10);
- const tip={x:wrist.x+(wrist.x-elbow.x)*.075,y:wrist.y+(wrist.y-elbow.y)*.075};
- // One continuous tapered silhouette: a soft elbow, supple distal
- // segment, and rounded tip, rather than two disconnected cylinders.
- g.beginPath();g.moveTo(...a);
- const mid=(p,q)=>[(p[0]+q[0])*.5,(p[1]+q[1])*.5];
- g.lineTo(...mid(a,b));g.quadraticCurveTo(...b,...mid(b,c));
- g.quadraticCurveTo(...c,tip.x,tip.y);g.quadraticCurveTo(...d,...mid(d,e));
- g.quadraticCurveTo(...e,...mid(e,f));g.lineTo(...f);g.quadraticCurveTo(root.x,root.y,...a);
- g.closePath();
- const light=g.createLinearGradient(root.x,Math.min(root.y,wrist.y)-8*scale,root.x+3*scale,Math.max(root.y,wrist.y)+8*scale);
- light.addColorStop(0,look===2?'#b0b4ce':'#a0a0bc');
- light.addColorStop(.47,'#8587a4');light.addColorStop(1,'#5d627f');
- g.fillStyle=light;g.fill();
- g.strokeStyle='#a4a8c068';g.lineWidth=.55*scale;g.stroke();
+// The source atlas has 200 full frames (100 half-rate on compact devices):
+// 0–79 idle, 80–119 right wing, 120–159 left wing, 160–199 both wings.
+function djIdleIndex(){return ((rd((beat-djBeatOrigin)*20)%80)+80)%80}
+function djLegacy(im,idx,scale,top){
+ const g=cast,i=smallSprites?floor(idx/2):idx,sw=im.width/10,sh=im.height/(smallSprites?10:20);
+ // A single silhouette as in the original. The lower belly is behind the
+ // table; outside the torso the wings may reach over the platter's back lip.
+ // Follow the swaying plush torso rather than biting a rectangular
+ // notch out of either flipper on desktop.
+ const center=C+6*scale*sin((smallSprites?2*i:i)*tau/40),radius=25.5*scale;
+ g.save();g.beginPath();g.rect(0,0,W,F-35);
+ g.rect(0,F-35,center-radius,13);g.rect(center+radius,F-35,W-center-radius,13);g.clip();
+ try{g.drawImage(im,sw*(i%10),sh*floor(i/10),sw,sh,C-84*scale,top,168*scale,112*scale)}
+ catch{/* an evicted atlas must not stop the animation loop */}
+ finally{g.restore()}
 }
-function drawDJ(){
+const cueLead=.27,cueLift=.62,cueHold=2.1,cueEnd=cueLead+2*cueLift+cueHold;
+function cueTile(g,im,i,scale,top){
+ const sw=im.width/8,sh=im.height/5;
+ g.drawImage(im,sw*(i%8),sh*floor(i/8),sw,sh,C-76*scale,top+15*scale,152*scale,90*scale)
+}
+function cueHandsFrame(u){
+ if(u<cueLift)return 2+rd(12*clamp(u/cueLift,0,1));
+ if(u<cueLift+cueHold)return 15+rd(23*(u-cueLift)/cueHold);
+ return 2+rd(12*clamp(1-(u-cueLift-cueHold)/cueLift,0,1))
+}
+function djCue(im,scale,top,u){
+ const g=cast;
+ // Each glove comes from the ORIGINAL shaded flipper pixels. One bent
+ // wing contacts the ear cup; the other glides ~10 original texels back
+ // and forth along one tangent, never orbits its pointed end.
+ g.save();g.beginPath();g.rect(0,0,W,F-35);g.clip();
+ try{cueTile(g,im,shades?1:0,scale,top)}catch{return}finally{g.restore()}
+ g.save();g.beginPath();g.rect(0,0,W,F-22);g.clip();
+ try{cueTile(g,im,cueHandsFrame(u),scale,top)}catch{/* no substitute art */}finally{g.restore()}
+}
+function djPlatterAngle(t){
+ // The marker follows the same eased single stroke, not a fast Lissajous loop.
+ const idle=beat*pi*.5+1.55*sin(beat*pi+pi);
+ if(djCueAt<0)return idle;
+ const age=t-djCueAt-cueLead-cueLift;
+ if(age>cueHold){
+  const h=clamp((age-cueHold)/cueLift,0,1),q=h*h*(3-2*h);
+  const delta=idle-djCueDisc;return djCueDisc+q*Math.atan2(sin(delta),cos(delta))
+ }
+ const u=clamp(age/cueHold,0,1),q=u*u*(3-2*u);
+ return djCueDisc+.50*sin(tau*q)
+}
+let djCueDisc=0;
+function drawDJ(t){
+ djTime=t;
  const im=readySprite(shades?'djCool':'dj')||readySprite(shades?'dj':'djCool');
  if(!im)return;
- const g=cast,scale=mobile?.75:.57,t=beat*tau;
- // Physical depth: the back edge of the desk is F-35 and its front
- // edge starts at F-22. The abdomen is behind the desk; the wing
- // doing the scratch reaches forward above its top, never its face.
- const bob=1.25*sin(t*.5),cx=C+.8*sin(t*.5),top=F-23-112*scale+bob;
- const active=pose>=0?Math.sin(pose*pi):0;
- const headphoneSide=-1;
- const root=s=>({x:cx+s*21*scale,y:top+73*scale});
- const deckSide=-headphoneSide;
- const platterX=C+deckSide*(mobile?40:47);
- const scratch=sin(t*1.5),back=cos(t*1.5);
- const scratchTip={x:platterX-deckSide*(mobile?3:10)+deckSide*(5.1+active*(lastPose===2?2:0))*scratch,y:F-28+2.15*back};
- const sr=root(deckSide),se={x:cx+deckSide*(mobile?28:25)+deckSide*1.2*sin(t*.75),y:F-32+1.0*back};
- // Low-amplitude upper arm; the forearm/wrist sweeps more across the
- // grooves. The second wing holds the outside edge of the ear cup.
- g.save();g.beginPath();g.rect(0,0,W,F-22);g.clip();
- flipper(sr,se,scratchTip,scale);g.restore();
- const w=im.width/10,h=im.height*10/(smallSprites?100:200);
- g.save();
- // Occlude the torso at the actual rear edge of the tabletop, but
- // never clip the independent wings at that edge.
- g.beginPath();g.rect(0,0,W,F-35);g.clip();
- g.translate(cx,top);g.scale(scale,scale);g.translate(-84,0);
- // Mask only the original straight wing pixels, preserving the real
- // 3D head, headphone, belly and original palette in every look.
- g.beginPath();g.moveTo(0,0);g.lineTo(168,0);g.lineTo(168,65);
- g.lineTo(116,65);g.bezierCurveTo(112,74,110,91,105,101);
- g.bezierCurveTo(101,112,94,116,84,116);
- g.bezierCurveTo(74,116,67,112,63,101);
- g.bezierCurveTo(58,91,56,74,52,65);g.lineTo(0,65);g.closePath();g.clip();
- try{g.drawImage(im,0,0,w,h,0,0,168,112)}catch{g.restore();return}
- g.restore();
- const hr=root(headphoneSide);
- const he={x:cx+headphoneSide*(mobile?34:27)+headphoneSide*active*(lastPose===0?4:2),y:hr.y+1.8+sin(t*.5)*.8};
- const ht={x:cx+headphoneSide*(41.8*scale+active*3),y:top+(50+1.7*sin(t*.75)-active*(lastPose===1?8:5))*scale};
- flipper(hr,he,ht,scale);
+ const scale=mobile?.75:.54,top=F-32-92*scale;
+ const playing=!$('song').paused;
+ if(djQueued&&pose<0&&djCueAt<0&&!djCueWanted){djQueued--;nextDJGesture()}
+ // Optional natural flourish only while music plays; no extra atlas is
+ // requested during initial paint. A button press can request it sooner.
+ if(playing&&t>=djNextCue-3&&!bank.records.cue)requestSprite('cue');
+ if(playing&&t>=djNextCue&&pose<0&&djCueAt<0)djCueWanted=true;
+ if(djCueWanted||djCueAt>=0){
+  if(!bank.records.cue)requestSprite('cue',true);
+  const atlas=readySprite('cue');
+  if(!atlas&&bank.records.cue?.state==='failed'){djCueWanted=false;djCueAt=-1;djNextCue=t+18}
+  if(atlas){
+   if(djCueAt<0){
+    djCueWanted=false;djCueAt=t;djCueFrom=djIdleIndex();
+    djCueDisc=beat*pi*.5+1.55*sin(beat*pi+pi)
+   }
+   const age=t-djCueAt;
+   if(age<cueLead){
+    // Land on a matching neutral frame by playing at most ten source
+    // frames, rather than dissolving together two sets of wings.
+    const target=rd(djCueFrom/20)*20,p=age/cueLead,q=p*p*(3-2*p);
+    djLegacy(im,rd(djCueFrom+(target-djCueFrom)*q)%80,scale,top);return
+   }
+   if(age<cueEnd){djCue(atlas,scale,top,age-cueLead);return}
+   djBeatOrigin=beat;djCueAt=-1;djCueWanted=false;djNextCue=t+18
+  }
+ }
+ const idx=pose>=0&&lastPose>=0&&lastPose<3?80+40*lastPose+Math.min(39,floor(40*pose)):djIdleIndex();
+ djLegacy(im,idx,scale,top)
 }
 function shadow(x,y,w=22){
  const gr=cast.createRadialGradient(x,y,0,x,y,w);gr.addColorStop(0,'#1b033091');gr.addColorStop(.64,'#29133c6b');gr.addColorStop(1,'#49145300');
@@ -249,7 +275,7 @@ function drawDancers(t){
  if(look===0)for(let i=0;i<(smallSprites?6:10);i++){
   G.globalAlpha=.55+.22*sin(t*2+i);H((i*89+15*sin(t+i)+W)%W,F-5-(t*4+i*33)%(F-5),.42+seed(i)*.25,'#ffbcde',white,'#fff6eb');G.globalAlpha=1
  }
- drawDJ();
+ drawDJ(t);
  for(let s of [-1,1]){
   let x=s===-1?animalX:W-animalX,boost=s===-1?bunnyJump:dogJump;
   let dy=boost>0?4*boost*(1-boost)*17:0;

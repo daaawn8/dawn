@@ -180,3 +180,8 @@ main{width:min(87vw,142svh);padding-block:10svh 3svh}.trim,.ducks{display:none}#
 body.compact-render #cast,body.compact-render #club,body.compact-render #cd{filter:none}
 
 @media(max-aspect-ratio:4/5){html{overflow-x:hidden}main{max-width:92vw}}
+
+/* No backdrop or focus trap: the silent rejection badge vanishes instantly. */
+#rejectedTrack{position:fixed;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(92px,23vw,124px);aspect-ratio:1.18;display:grid;place-items:center;background:#ff9ccf;border:3px solid #381529;box-shadow:inset 2px 2px #ffe2f2,inset -2px -2px #d7559a,4px 4px #5727497d}
+#rejectedTrack[hidden]{display:none}
+#rejectedTrack svg{width:59%;height:auto;pointer-events:none}

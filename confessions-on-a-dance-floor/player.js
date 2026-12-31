@@ -39,7 +39,17 @@ function meterStart(){
  }catch(e){meter=null}
 }
 function start(){
- meterStart();song.play().catch(err=>{if(err.name!=='AbortError')notice('无法播放这首歌，试试换一首')})
+ const serial=loadSerial;
+ meterStart();song.play().catch(err=>{
+  if(serial!==loadSerial||err.name==='AbortError')return;
+  // A strict mobile browser may not carry the picker gesture through
+  // asynchronous tag reads. Keep the imported track selected, paused,
+  // and playable with the existing button; don't call it a bad file.
+  if(err.name==='NotAllowedError'&&localImports.has(tracks[track])){
+   wantsPlay=false;updatePlay();notice('歌曲已添加，点 ▶ 播放');return
+  }
+  notice('无法播放这首歌，试试换一首')
+ })
 }
 function toggle(){if(!song.getAttribute('src')){meterStart();wantsPlay=!wantsPlay;return}song.paused?start():song.pause()}
 function updatePlay(){
@@ -66,16 +76,41 @@ function change(to){
  loadTrack(index,true);
  if(listPanel.hidden)notice(tracks[index].title)
 }
+const rejection=$('rejectedTrack');
+let rejectionTimer,importQueue=Promise.resolve();
+function clearRejection(){clearTimeout(rejectionTimer);rejection.hidden=true}
+function rejectTrack(){
+ clearTimeout(rejectionTimer);rejection.hidden=false;
+ rejectionTimer=setTimeout(clearRejection,2000)
+}
+// Dismissing the badge must not also activate underlying stage or menu handlers.
+rejection.onpointerdown=e=>{e.stopPropagation();e.preventDefault()};
+rejection.onclick=e=>{e.stopPropagation();clearRejection()};
 function files(list){
+ // Snapshot before the input is reset and check names before any async IO.
  const sounds=Array.from(list).filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|ogg|flac|aac|wav|opus)$/i.test(f.name));
  if(!sounds.length)return notice('请选择音频文件');
- const first=tracks.length;
- for(const f of sounds){
-  const item={file:f,src:URL.createObjectURL(f),title:f.name.replace(/\.[^.]+$/,'')||f.name};
-  localImports.add(item);tracks.push(item)
- }
- renderList();change(first);
- if(!listPanel.hidden)revealList()
+ const candidates=sounds.filter(f=>!importFilter.blockedName(f.name));
+ if(candidates.length!==sounds.length)rejectTrack();
+ if(!candidates.length)return;
+ // Local tag reads are serialized. Rejected files never get an object URL,
+ // alter the active track, or enter the removable set / playlist.
+ const run=async()=>{
+  const allowed=[];
+  for(const f of candidates){
+   if(await importFilter.blockedTags(f)){rejectTrack();continue}
+   allowed.push(f)
+  }
+  if(!allowed.length)return;
+  const first=tracks.length;
+  for(const f of allowed){
+   const item={file:f,src:URL.createObjectURL(f),title:f.name.replace(/\.[^.]+$/,'')||f.name};
+   localImports.add(item);tracks.push(item)
+  }
+  renderList();change(first);
+  if(!listPanel.hidden)revealList()
+ };
+ importQueue=importQueue.then(run,run).catch(()=>notice('暂时无法添加这个文件'))
 }
 function removeLocal(item){
  const i=tracks.indexOf(item);
