@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#231044">
+<title>confessions on a dance floor</title>
+<meta property="og:title" content="confessions on a dance floor">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="club.css">
+</head>
+<body>
+<canvas id="wall" aria-hidden="true"></canvas>
+<main aria-label="confessions on a dance floor">
+<canvas id="crest" width="190" height="75" aria-hidden="true"></canvas>
+<button id="disc" title="添加本机音乐" aria-label="添加本机音乐"><canvas id="cd" width="64" height="64"></canvas></button>
+<section class="rack">
+<div class="trim"><i></i><i></i><i></i><b></b><i></i><i></i><i></i></div>
+<div class="stage">
+<canvas id="club" width="480" height="236" aria-label="镜球下，一黑一白两只猫牵着爪子转圈，兔子和小狗踩着节拍跳舞"></canvas>
+<canvas id="cast" aria-hidden="true"></canvas>
+<button id="guest" hidden aria-label="换一只小动物"></button>
+<button id="ball" aria-label="切换灯光，拖动镜球" title="切换灯光 · 拖动镜球"></button>
+<button id="dj" aria-label="企鹅 DJ 摆姿势" title="打个招呼"></button>
+<button id="cats" aria-label="双猫跳跃" title="一起跳"></button>
+<button id="bunny" aria-label="兔兔跳舞" title="兔兔"></button>
+<button id="puppy" aria-label="小狗跳舞" title="小狗"></button>
+</div>
+<div class="deck" role="group" aria-label="DJ 播放器">
+<div class="transport">
+<button id="prev" title="上一首" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M3 4h4v16H3zM20 4v16L7 12Z"/></svg></button>
+<button id="play" aria-label="播放" title="播放"><svg viewBox="0 0 24 24"><path d="M6 3v18l15-9Z"/></svg></button>
+<button id="next" title="下一首" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M17 4h4v16h-4zM4 4v16l13-8Z"/></svg></button>
+</div>
+<div class="lcd">
+<canvas id="wave"></canvas><span id="timeHint" hidden></span><input type="range" min="0" max="1000" step="any" value="0" id="seek" aria-label="歌曲进度">
+</div>
+<div class="other">
+<div class="dial">
+<button id="speaker" aria-expanded="false" aria-controls="volumePanel" aria-label="音量" title="音量"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q6 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<div id="volumePanel" class="pop" hidden>
+<div class="volumeTrack" aria-hidden="true"><i></i><svg viewBox="0 0 28 32"><path d="M16 1q1 3 5 5c5 2 6 8 2 13 0-5-3-7-6-7v12c0 7-14 10-15 4-1-5 6-9 11-8V1Z"/></svg></div>
+<input id="volume" type="range" min="0" max="100" value="100" aria-label="音量" aria-orientation="vertical">
+</div>
+</div>
+<div class="dial">
+<button id="music" aria-label="歌单" aria-expanded="false" aria-controls="playlist"><svg viewBox="0 0 24 24"><path d="M7 5 21 2v14c0 4.5-8 5.7-8 1.8 0-2.2 2.8-3.8 5.4-3.4V7.1L9.6 9v10c0 4.5-8.1 5.4-8.1 1.5 0-2.1 2.8-3.8 5.5-3.4Z"/></svg></button>
+<div id="playlist" class="pop" role="group" aria-label="歌单" hidden>
+<button id="addMusic" aria-label="添加本机音乐"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 1h4v7h7v4h-7v7H8v-7H1V8h7Z"/></svg></button>
+<div id="listName"></div>
+<div id="songs"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="palette" aria-label="舞厅造型">
+<button id="lights" aria-expanded="false" aria-controls="looks"><i class="orb"></i>灯光</button>
+<button id="shades" aria-pressed="true" aria-label="给企鹅戴墨镜" title="企鹅墨镜"><svg viewBox="0 0 36 20"><path d="M1 3Q18 1 35 3L35 7Q33 7 33 11Q32 18 25 17Q20 17 19 10Q18 7 17 10Q16 17 11 17Q4 18 3 11Q3 7 1 7Z" fill="#251940"/><path d="M6 10L9 6M9 12L13 6M22 10L25 6M25 12L29 6" stroke="#8cfff3" stroke-width="1.7"/></svg></button>
+<div class="ducks"><canvas id="march" aria-hidden="true"></canvas></div>
+<button id="join" aria-expanded="false" aria-controls="closet"><svg viewBox="0 0 32 26" fill="currentColor"><ellipse cx="5" cy="11" rx="3" ry="4"/><ellipse cx="12" cy="6" rx="3" ry="4"/><ellipse cx="20" cy="6" rx="3" ry="4"/><ellipse cx="27" cy="11" rx="3" ry="4"/><path d="M7 20Q16 2 25 20Q26 26 21 25Q16 23 11 25Q6 26 7 20"/></svg>加入舞池</button>
+</div>
+<div id="looks" hidden role="group" aria-label="灯光与造型">
+<button data-look="0" aria-label="绒偶" aria-pressed="true"><i class="orb"></i></button>
+<button data-look="1" aria-label="掌机" aria-pressed="false"><i class="orb"></i></button>
+<button data-look="2" aria-label="泡泡" aria-pressed="false"><i class="orb"></i></button>
+</div>
+<div id="closet" hidden>
+<button data-pet="seal" aria-label="小海豹"></button><button data-pet="bear" aria-label="小熊"></button>
+<button data-pet="bun" aria-label="小兔"></button><button data-pet="dog" aria-label="小狗"></button>
+<button id="leave" aria-label="离开舞池" title="离开舞池" hidden>−</button>
+</div>
+<canvas id="bow" width="78" height="52" aria-hidden="true"></canvas>
+</section>
+<input id="files" hidden type="file" multiple accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac">
+<audio id="song" preload="auto" playsinline></audio>
+<output id="status" aria-live="polite"></output>
+</main>
+<script src="charms.js"></script>
+<script src="room.js"></script>
+<script src="dancers.js"></script>
+<script src="tempo.js"></script>
+<script src="player.js"></script>
+</body></html>
