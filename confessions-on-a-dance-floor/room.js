@@ -7,7 +7,11 @@ const compactDevice=appleMobile||matchMedia('(pointer: coarse)').matches;
 if(compactDevice)document.body.classList.add('compact-render');
 const R=(...a)=>rect(G,...a),E=(...a)=>ell(G,...a),P=(...a)=>poly(G,...a),D=(...a)=>dot(G,...a),H=(...a)=>heart(G,...a);
 const edge='#260f40',white='#fff7ec',gold='#ffed8a',hot='#ff63b9',ice='#81fff3';
-let W,C,F,Y,mobile,mirrorX=0,theme=0,spin=0,shine=0,beat=0,pulse=0;
+// Choose a composition once. Resizing the window or revealing Safari's
+// controls must never change the relative placement of any artwork.
+const mobile=innerWidth/innerHeight<.8 || (compactDevice&&Math.min(screen.width,screen.height)<=600);
+document.body.classList.toggle('portrait',mobile);
+let W,C,F,Y,mirrorX=0,theme=0,spin=0,shine=0,beat=0,pulse=0;
 const palettes=[
  ['#291058','#8535ab','#fa70ac','#ffbf8a','#fa56b5','#9dfcff','#5f318e','#ae55b4','#ffbde6'],
  ['#120b48','#283caa','#078fc7','#a7ffde','#55fff5','#efb1ff','#2e348c','#467ac3','#8ef6ff'],
@@ -32,14 +36,11 @@ function place(id,x,y,w,h){
 }
 let radius,by,sx,animalX,animalY,feet;
 function sizeRoom(){
- mobile=matchMedia('(max-aspect-ratio:4/5)').matches;
  W=mobile?260:480;Y=mobile?342:236;
  if(G.canvas.width!==W||G.canvas.height!==Y){G.canvas.width=W;G.canvas.height=Y}
  C=W/2;
  F=mobile?203:136;by=mobile?63:36;radius=mobile?30:23;sx=mobile?27:45;
- mirrorX=0;animalX=mobile?45:115;animalY=mobile?266:202;feet=mobile?321:221;
- place('cats',C,feet-35,mobile?117:128,86);place('bunny',animalX,animalY-35,76,87);
- place('puppy',W-animalX,animalY-30,76,75);place('dj',C,F-(mobile?59:49),mobile?120:101,mobile?67:54);
+ place('dj',C,F-(mobile?59:49),mobile?120:101,mobile?67:54);
  place('ball',C,by,radius*2+10,radius*2+10)
 }
 function panorama(t){
@@ -143,6 +144,16 @@ function reflected(t){
  }
  G.restore()
 }
+// A small transparent foreground, independent of the sky and floor cache.
+const consoleLayer=document.createElement('canvas');
+consoleLayer.width=172;consoleLayer.height=46;
+const consoleInk=consoleLayer.getContext('2d');
+function paintConsole(t){
+ const live=G;
+ G=consoleInk;
+ G.clearRect(0,0,172,46);G.save();
+ try{G.translate(86-C,38-F);booth(t)}finally{G.restore();G=live}
+}
 function booth(t){
  G.save();G.translate(C,F);
  const w=mobile?67:83;
@@ -177,5 +188,5 @@ function drawRoom(t){
  G.drawImage(roomBackdrop,0,0);
 
  for(let s of [-1,1]){lamp(t,s,0);lamp(t,s,1);speaker(s===1?sx:W-sx,F+7,t)}
- reflected(t);mirror(t);booth(t)
+ reflected(t);mirror(t);paintConsole(t)
 }
