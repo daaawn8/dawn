@@ -150,7 +150,7 @@ function booth(t){
  P([[-w+8,-35],[w-8,-35],[w,-21],[-w,-21]],'#bd93d6',edge);
  for(let s of [-1,1]){
   let x=s*(mobile?40:47);
-  const spinAngle=beat*pi*.5+1.55*sin(beat*pi+(s>0?pi:0));
+  const spinAngle=s>0?beat*pi*.18+1.7*sin(beat*tau*1.5):beat*pi*.5+1.55*sin(beat*pi);
   E(x,-28,19,6,edge);E(x,-28,15,4,'#57346d');E(x,-28,12,3,edge);E(x,-28,6,2,pal[s===1?4:5]);R(x+9*cos(spinAngle),-28+3*sin(spinAngle),3,1,white);
   for(let j=0;j<3;j++){let k=s*(4+5*j);R(k,-32,2,9,edge);R(k-1,-31+((j+1)*3%7),4,2,j?hot:ice)}
  }

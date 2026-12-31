@@ -22,8 +22,8 @@ function parade(b){
  for(let j=-2;j<w/32+1;j++){
   const x=rd(step%64+j*32),bounce=Math.max(0,sin(b*tau-.4*(j&1))),y=gy-6-rd(1.55*bounce),foot=sin(pi*b-(j&1)*.2)>0?1:-1;
   rect(g,x-3+foot,y+4,3,2,'#be6d42');rect(g,x+2-foot,y+5,3,1,'#be6d42');
-  ell(g,x,y+1,6,4,ink);ell(g,x,y,6,3,'#ffdf72');ell(g,x+4,y-4,4,4,ink);ell(g,x+4,y-4,3,3,'#ffea87');
-  rect(g,x+5,y-5,1,1,ink);rect(g,x+7,y-3,3,1,'#e77444');
+  ell(g,x,y+1,6,3,'#b77b35');ell(g,x,y,6,3,'#ffdf72');ell(g,x+4,y-4,4,4,'#b88a3e');ell(g,x+4,y-4,3,3,'#ffea87');
+  rect(g,x+5,y-5,1,1,'#754b28');rect(g,x+7,y-3,3,1,'#e77444');
   ell(g,x-2,y-rd(bounce),3,1,'#fff9ae');rect(g,x-4,y+1,4,1,'#efa449');
   if(j%2===0)heart(g,x+14,gy-7,.36,'#ff86af',white,'#a45479');
   else dot(g,x+15,gy-4,2,'#fffbd4')

@@ -60,6 +60,8 @@ function requestSprite(name,priority=false){
  if(!r){
   r=bank.records[name]={name,state:'queued',image:null,tries:0};
   if(priority)bank.queue.unshift(r);else bank.queue.push(r);
+ }else if(r.state==='failed'&&priority){
+  r.state='queued';r.tries=0;bank.queue.unshift(r);
  }else if(priority&&r.state==='queued'){
   bank.queue=bank.queue.filter(x=>x!==r);bank.queue.unshift(r)
  }
@@ -96,32 +98,6 @@ function readySprite(name){
  const r=bank?.records[name];
  return r?.state==='ready'&&r.image?.complete&&r.image.naturalWidth?r.image:null
 }
-// A small, lightweight vector silhouette means a slow or evicted image
-// never produces an invisible guest. It is replaced by the real sprite
-// as soon as the atlas finishes loading.
-function fallbackPet(g,name,x,y,w,h,b=0){
- const colors={blackcat:['#35263f','#695572'],whitecat:['#f3e9f7','#fffaf9'],bun:['#c7a6e7','#f7dcf5'],dog:['#d8a46f','#fff0d2'],bear:['#c99370','#ffe3bb'],seal:['#90cde9','#edfaff'],dj:['#737084','#fff8ed'],djCool:['#737084','#fff8ed']};
- const circle=(cx,cy,rx,ry,col)=>{g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,tau);g.fillStyle=col;g.fill();g.strokeStyle='#704c8066';g.lineWidth=.8;g.stroke()};
- const pet=(kind,cx,cy,s)=>{
-  const c=colors[kind]||['#8c759e','#fffaf3'];
-  g.save();g.translate(cx,cy);g.scale(s,s);
-  const bob=Math.sin(b*tau)*1.7;g.translate(0,bob);
-  if(kind==='bun'){circle(-10,-36,6,17,c[0]);circle(10,-36,6,17,c[0]);circle(-10,-36,3,13,c[1]);circle(10,-36,3,13,c[1])}
-  if(kind.endsWith('cat')){g.fillStyle=c[0];g.beginPath();g.moveTo(-20,-18);g.lineTo(-18,-43);g.lineTo(-4,-28);g.lineTo(4,-28);g.lineTo(18,-43);g.lineTo(20,-18);g.closePath();g.fill()}
-  if(kind==='bear'){circle(-16,-28,8,8,c[0]);circle(16,-28,8,8,c[0])}
-  if(kind==='dog'){circle(-20,-16,7,15,c[0]);circle(20,-16,7,15,c[0])}
-  circle(0,11,18,23,c[0]);circle(0,10,11,15,c[1]);circle(-11,30,9,5,c[0]);circle(11,30,9,5,c[0]);
-  circle(0,-14,22,19,c[0]);circle(0,-9,17,13,c[1]);
-  circle(-8,-15,2.8,3.4,'#2a1a3e');circle(8,-15,2.8,3.4,'#2a1a3e');circle(0,-7,3,2.6,kind.startsWith('dj')?'#eea04c':'#76516a');
-  if(kind.startsWith('dj')){circle(-19,7,5,15,c[0]);circle(19,7,5,15,c[0]);if(kind==='djCool'){circle(-9,-15,8,5,'#251940');circle(9,-15,8,5,'#251940')}}
-  circle(-12,-7,3.8,2.2,'#efa8bb');circle(12,-7,3.8,2.2,'#efa8bb');
-  g.restore()
- };
- g.save();g.translate(x,y);g.scale(w/76,h/90);
- if(name==='cats'){pet('blackcat',-16,-1,.72);pet('whitecat',16,-1,.72)}
- else pet(name,0,0,name.startsWith('dj')?.81:1);
- g.restore()
-}
 for(const b of options){
  const p=b.appendChild(document.createElement('canvas'));p.width=p.height=108;
  b.onclick=()=>join(b.dataset.pet)
@@ -133,8 +109,9 @@ function portraits(){
   if(im){
    const s=im.width/760;
    try{g.drawImage(im,16*s,(name==='bun'?5:16)*s,44*s,44*s,0,0,108,108)}
-   catch{fallbackPet(g,name,54,62,100,94)}
-  }else fallbackPet(g,name,54,62,100,94);
+   catch{ /* keep the tile empty until the real atlas is available */ }
+  }
+  b.setAttribute('aria-busy',!im);
   b.setAttribute('aria-pressed',guest===name)
  }
 }
@@ -179,19 +156,83 @@ $('join').onclick=()=>closet($('closet').hidden);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#join,#closet,#guest'))closet(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closet(false)});
 function sprite(name,x,y,b,scale=1){
- let im=readySprite(name);
- let pair=name==='cats',dj=name.startsWith('dj'),n=pair?120:dj?(smallSprites?100:200):40;
- const loop=pair?120:dj?80:40;
- let idx=dj&&pose>=0?80+40*lastPose+floor(pose*40):((rd(b*(dj?20:10))%loop)+loop)%loop;
- if(dj&&smallSprites)idx=floor(idx/2);
- const width=(pair?128:dj?84:76)*scale,height=(pair?96:dj?56:90)*scale;
- const top=y-height+(pair?12:dj?10:6)*scale;
- if(im){
-  const w=im.width/10,h=im.height*10/n;
-  try{cast.drawImage(im,w*(idx%10),h*floor(idx/10),w,h,x-width/2,top,width,height);return}
-  catch{ /* a failed decode must never stop the animation loop */ }
- }
- fallbackPet(cast,name,x,top+height*.53,width,height,b);
+ const im=readySprite(name);
+ if(!im)return false;
+ const pair=name==='cats',n=pair?120:40;
+ const idx=((rd(b*10)%n)+n)%n;
+ const width=(pair?128:76)*scale,height=(pair?96:90)*scale;
+ const top=y-height+(pair?12:6)*scale;
+ const w=im.width/10,h=im.height*10/n;
+ try{cast.drawImage(im,w*(idx%10),h*floor(idx/10),w,h,x-width/2,top,width,height);return true}
+ catch{return false}
+}
+// Keep the original penguin's shaded face, headphones and belly texture.
+// Replace the old fixed flippers with a curved shoulder-elbow-wrist rig.
+// All coordinates share the deck's coordinate system, so the tip stays
+// on the platter even when the stage changes between phone and desktop.
+function flipper(root,elbow,wrist,scale){
+ const g=cast;
+ const normal=(a,b)=>{let d=Math.hypot(b.x-a.x,b.y-a.y)||1;return {x:-(b.y-a.y)/d,y:(b.x-a.x)/d}};
+ const n1=normal(root,elbow),n2=normal(elbow,wrist);
+ const l=Math.hypot(n1.x+n2.x,n1.y+n2.y)||1;
+ const ne={x:(n1.x+n2.x)/l,y:(n1.y+n2.y)/l};
+ const off=(p,n,k)=>[p.x+n.x*k*scale,p.y+n.y*k*scale];
+ const a=off(root,n1,10),b=off(elbow,ne,7.3),c=off(wrist,n2,2.1);
+ const d=off(wrist,n2,-2.1),e=off(elbow,ne,-7.3),f=off(root,n1,-10);
+ const tip={x:wrist.x+(wrist.x-elbow.x)*.075,y:wrist.y+(wrist.y-elbow.y)*.075};
+ // One continuous tapered silhouette: a soft elbow, supple distal
+ // segment, and rounded tip, rather than two disconnected cylinders.
+ g.beginPath();g.moveTo(...a);
+ const mid=(p,q)=>[(p[0]+q[0])*.5,(p[1]+q[1])*.5];
+ g.lineTo(...mid(a,b));g.quadraticCurveTo(...b,...mid(b,c));
+ g.quadraticCurveTo(...c,tip.x,tip.y);g.quadraticCurveTo(...d,...mid(d,e));
+ g.quadraticCurveTo(...e,...mid(e,f));g.lineTo(...f);g.quadraticCurveTo(root.x,root.y,...a);
+ g.closePath();
+ const light=g.createLinearGradient(root.x,Math.min(root.y,wrist.y)-8*scale,root.x+3*scale,Math.max(root.y,wrist.y)+8*scale);
+ light.addColorStop(0,look===2?'#b0b4ce':'#a0a0bc');
+ light.addColorStop(.47,'#8587a4');light.addColorStop(1,'#5d627f');
+ g.fillStyle=light;g.fill();
+ g.strokeStyle='#a4a8c068';g.lineWidth=.55*scale;g.stroke();
+}
+function drawDJ(){
+ const im=readySprite(shades?'djCool':'dj')||readySprite(shades?'dj':'djCool');
+ if(!im)return;
+ const g=cast,scale=mobile?.75:.57,t=beat*tau;
+ // Physical depth: the back edge of the desk is F-35 and its front
+ // edge starts at F-22. The abdomen is behind the desk; the wing
+ // doing the scratch reaches forward above its top, never its face.
+ const bob=1.25*sin(t*.5),cx=C+.8*sin(t*.5),top=F-23-112*scale+bob;
+ const active=pose>=0?Math.sin(pose*pi):0;
+ const headphoneSide=-1;
+ const root=s=>({x:cx+s*21*scale,y:top+73*scale});
+ const deckSide=-headphoneSide;
+ const platterX=C+deckSide*(mobile?40:47);
+ const scratch=sin(t*1.5),back=cos(t*1.5);
+ const scratchTip={x:platterX-deckSide*(mobile?3:10)+deckSide*(5.1+active*(lastPose===2?2:0))*scratch,y:F-28+2.15*back};
+ const sr=root(deckSide),se={x:cx+deckSide*(mobile?28:25)+deckSide*1.2*sin(t*.75),y:F-32+1.0*back};
+ // Low-amplitude upper arm; the forearm/wrist sweeps more across the
+ // grooves. The second wing holds the outside edge of the ear cup.
+ g.save();g.beginPath();g.rect(0,0,W,F-22);g.clip();
+ flipper(sr,se,scratchTip,scale);g.restore();
+ const w=im.width/10,h=im.height*10/(smallSprites?100:200);
+ g.save();
+ // Occlude the torso at the actual rear edge of the tabletop, but
+ // never clip the independent wings at that edge.
+ g.beginPath();g.rect(0,0,W,F-35);g.clip();
+ g.translate(cx,top);g.scale(scale,scale);g.translate(-84,0);
+ // Mask only the original straight wing pixels, preserving the real
+ // 3D head, headphone, belly and original palette in every look.
+ g.beginPath();g.moveTo(0,0);g.lineTo(168,0);g.lineTo(168,65);
+ g.lineTo(116,65);g.bezierCurveTo(112,74,110,91,105,101);
+ g.bezierCurveTo(101,112,94,116,84,116);
+ g.bezierCurveTo(74,116,67,112,63,101);
+ g.bezierCurveTo(58,91,56,74,52,65);g.lineTo(0,65);g.closePath();g.clip();
+ try{g.drawImage(im,0,0,w,h,0,0,168,112)}catch{g.restore();return}
+ g.restore();
+ const hr=root(headphoneSide);
+ const he={x:cx+headphoneSide*(mobile?34:27)+headphoneSide*active*(lastPose===0?4:2),y:hr.y+1.8+sin(t*.5)*.8};
+ const ht={x:cx+headphoneSide*(41.8*scale+active*3),y:top+(50+1.7*sin(t*.75)-active*(lastPose===1?8:5))*scale};
+ flipper(hr,he,ht,scale);
 }
 function shadow(x,y,w=22){
  const gr=cast.createRadialGradient(x,y,0,x,y,w);gr.addColorStop(0,'#1b033091');gr.addColorStop(.64,'#29133c6b');gr.addColorStop(1,'#49145300');
@@ -208,17 +249,18 @@ function drawDancers(t){
  if(look===0)for(let i=0;i<(smallSprites?6:10);i++){
   G.globalAlpha=.55+.22*sin(t*2+i);H((i*89+15*sin(t+i)+W)%W,F-5-(t*4+i*33)%(F-5),.42+seed(i)*.25,'#ffbcde',white,'#fff6eb');G.globalAlpha=1
  }
- cast.save();cast.beginPath();cast.rect(0,0,W,F-35);cast.rect(0,F-35,C-20,11);cast.rect(C+20,F-35,C-20,11);cast.clip();
- sprite(shades?'djCool':'dj',C,F-32,beat,mobile?1.5:1.08);cast.restore();
+ drawDJ();
  for(let s of [-1,1]){
   let x=s===-1?animalX:W-animalX,boost=s===-1?bunnyJump:dogJump;
   let dy=boost>0?4*boost*(1-boost)*17:0;
-  shadow(x,animalY,26);sprite(s===-1?'bun':'dog',x,animalY-dy,beat+(s===-1?0:1),mobile?.92:1.12)
+  const name=s===-1?'bun':'dog';if(readySprite(name)){shadow(x,animalY,26);sprite(name,x,animalY-dy,beat+(s===-1?0:1),mobile?.92:1.12)}
  }
  let b=beat,v=b*tau/12+.18,k=mobile?1.27:1.09;
- for(let s of [-1,1])shadow(C+s*k*21*cos(v),feet-s*k*4.55*sin(v),19*k);
- sprite('cats',C,feet-(catJump>0?21*4*catJump*(1-catJump):0),b,k);
- if(guest){
+ if(readySprite('cats')){
+  for(let s of [-1,1])shadow(C+s*k*21*cos(v),feet-s*k*4.55*sin(v),19*k);
+  sprite('cats',C,feet-(catJump>0?21*4*catJump*(1-catJump):0),b,k);
+ }
+ if(guest&&readySprite(guest)){
   const j=arrival>0?60*arrival*(1-arrival):0;
   shadow(guestX,guestY);sprite(guest,guestX,guestY-j,beat+2,mobile?.89:1.04);
   H(guestX-5,guestY-j-(guest==='bun'?(mobile?81:94):(mobile?66:76)),.65,'#ff4697',white,white)
