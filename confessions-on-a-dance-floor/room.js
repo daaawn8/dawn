@@ -9,7 +9,7 @@ const R=(...a)=>rect(G,...a),E=(...a)=>ell(G,...a),P=(...a)=>poly(G,...a),D=(...
 const edge='#260f40',white='#fff7ec',gold='#ffed8a',hot='#ff63b9',ice='#81fff3';
 // Choose a composition once. Resizing the window or revealing Safari's
 // controls must never change the relative placement of any artwork.
-const mobile=innerWidth/innerHeight<.8 || (compactDevice&&Math.min(screen.width,screen.height)<=600);
+let mobile=innerWidth/innerHeight<.8 || (compactDevice&&Math.min(screen.width,screen.height)<=600);
 document.body.classList.toggle('portrait',mobile);
 let W,C,F,Y,mirrorX=0,theme=0,spin=0,shine=0,beat=0,pulse=0;
 const palettes=[

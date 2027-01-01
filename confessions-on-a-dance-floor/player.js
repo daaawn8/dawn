@@ -345,7 +345,7 @@ $('bunny').onclick=()=>{bunnyJump=1;burst(animalX,animalY-58)};
 $('puppy').onclick=()=>{dogJump=1;burst(W-animalX,animalY-51)};
 stage.addEventListener('click',e=>{if(e.target===stage)burst(...pos(e),9)});
 document.addEventListener('keydown',e=>{
- if(e.target.matches('button,input')||e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.target.closest('#studio')||e.target.matches('button,input')||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.code==='Space'){e.preventDefault();toggle()}
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
   if(song.duration)song.currentTime=clamp(song.currentTime+(e.key==='ArrowRight'?5:-5),0,song.duration)
@@ -361,6 +361,7 @@ function resize(){
  boardScale=Math.max(.01,Math.min(width/w,height/h,mobile?1.65:1.25));
  const x=left+(width-w*boardScale)/2,y=top+(height-h*boardScale)/2;
  board.style.transform='translate('+x+'px,'+y+'px) scale('+boardScale+')';
+ if(studio?.zoom)studio.focus(width,height,left,top);
  board.style.visibility='visible';
  layoutCast();paintWave();
  if(!listPanel.hidden)revealList()
@@ -374,11 +375,12 @@ function frame(now){
  requestAnimationFrame(frame);
  if(document.hidden)return;
  if(now-prevTime<1000/(smallSprites?24:32)-1)return;
- let dt=prevTime?Math.min(.12,(now-prevTime)/1000):.04;prevTime=now;t+=dt;
+ let dt=prevTime?Math.min(.12,(now-prevTime)/1000):.04;prevTime=now;if(studio)dt=studio.tick(dt);t+=dt;
  let playing=!song.paused&&song.readyState>=2;
  if(playing&&meter)meter.getByteFrequencyData(bins);
  let bass=playing&&meter?(bins[0]+bins[1]+bins[2])/765:0;
- steps+=stepClock(playing);
+ if(studio){beat+=2*dt;steps+=2*dt;bass=0}
+ else steps+=stepClock(playing);
  pulse=clamp(Math.max(Math.pow(.5+.5*cos(beat*tau),3)*.75,bass),0,1);
  const motion=dt*(playing?tempo/120:1);
  catJump-=motion/.56;dogJump-=motion/.56;bunnyJump-=motion/.56;arrival-=motion/.6;shine-=dt;

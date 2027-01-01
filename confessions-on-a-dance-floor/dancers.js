@@ -48,7 +48,10 @@ const styles=[palettes,[
  ['#344680','#7f92dc','#e5bef3','#fff6ce','#ffa2e5','#9cfafc','#6d67aa','#a99ed7','#def7ff'],palettes[0],palettes[1]],
  [['#09306b','#157dc4','#39d6ed','#e6fff8','#7ffefa','#fffaa8','#294da1','#488ad1','#affff8'],palettes[2],palettes[0]]];
 const cast=ctx('cast'),buttons=[...document.querySelectorAll('[data-look]')],options=[...document.querySelectorAll('[data-pet]')];
-const smallSprites=compactDevice||mobile||innerWidth<=760||navigator.connection?.saveData;
+// Visitor mode leaves the renderer untouched. The optional studio supplies
+// preview controls and per-composition artwork adjustments.
+let studio=null, tuning=null;
+let smallSprites=compactDevice||mobile||innerWidth<=760||navigator.connection?.saveData;
 let boardScale=1,catX,rearSize,pairSize,guestSize;
 let look=-1,guest='',guestX,guestY,arrival=0,requested=0,bank=null;
 const wardrobeNames=options.map(b=>b.dataset.pet);
@@ -162,6 +165,10 @@ function layoutCast(){
  guestX=mobile?196:333;guestY=mobile?302:207;
  rearSize=depthScale(animalY);pairSize=depthScale(feet)*(mobile?1.10:1);
  guestSize=depthScale(guestY);
+ if(tuning){
+  rearSize*=tuning.backScale; pairSize*=tuning.catsScale; guestSize*=tuning.guestScale;
+  animalY+=tuning.backY; feet+=tuning.catsY; guestY+=tuning.guestY;
+ }
  place('cats',catX,feet-34*pairSize,109*pairSize,76*pairSize);
  place('bunny',animalX,animalY-37*rearSize,62*rearSize,81*rearSize);
  place('puppy',W-animalX,animalY-31*rearSize,64*rearSize,68*rearSize);
@@ -199,7 +206,7 @@ function sprite(name,x,y,b,scale=1){
 function djIdleIndex(){return ((rd((beat-djBeatOrigin)*20)%80)+80)%80}
 function coverBelly(){
  cast.save();cast.imageSmoothingEnabled=false;
- cast.drawImage(consoleLayer,C-86,F-38);cast.restore()
+ cast.drawImage(consoleLayer,C-86,F-38+(tuning?.deskY||0));cast.restore()
 }
 // Stretch only the lower torso, below the neck. Both versions extend
 // behind the opaque desk, so subpixel scaling cannot expose a sky seam.
@@ -215,18 +222,22 @@ function djLegacy(im,idx,scale,top){
  const i=smallSprites?floor(idx/2):idx,sw=im.width/10,sh=im.height/(smallSprites?10:20);
  const center=C+6*scale*sin((smallSprites?2*i:i)*tau/40),radius=25.5*scale;
  const args=[im,sw*(i%10),sh*floor(i/10),sw,sh,C-84*scale,top,168*scale,112*scale];
+ if(tuning)studio.shape(args,scale,center,idx,'full');
  torso(...args,center,scale);
  coverBelly();
  // Only the flippers can cross the platter, never the mixer or front panel.
  cast.save();cast.beginPath();
- cast.rect(0,F-36,center-radius,14);cast.rect(center+radius,F-36,W-center-radius,14);
+ const lip=F-36+(tuning?.deskY||0);
+ cast.rect(0,lip,center-radius,14);cast.rect(center+radius,lip,W-center-radius,14);
  cast.clip();
  try{cast.drawImage(...args)}finally{cast.restore()}
 }
 const cueLead=.27,cueLift=.62,cueHold=2.1,cueEnd=cueLead+2*cueLift+cueHold;
 function cueTile(g,im,i,scale,top){
  const sw=im.width/8,sh=im.height/5;
- g.drawImage(im,sw*(i%8),sh*floor(i/8),sw,sh,C-76*scale,top+15*scale,152*scale,90*scale)
+ const args=[im,sw*(i%8),sh*floor(i/8),sw,sh,C-76*scale,top+15*scale,152*scale,90*scale];
+ if(tuning)studio.shape(args,scale,C,i,'hands');
+ g.drawImage(...args)
 }
 function cueHandsFrame(u){
  if(u<cueLift)return 2+rd(12*clamp(u/cueLift,0,1));
@@ -236,14 +247,17 @@ function cueHandsFrame(u){
 function djCue(im,scale,top,u){
  const g=cast;
  const sw=im.width/8,sh=im.height/5;
- torso(im,shades?sw:0,0,sw,sh,C-76*scale,top+15*scale,152*scale,90*scale,C,scale);
+ const args=[im,shades?sw:0,0,sw,sh,C-76*scale,top+15*scale,152*scale,90*scale];
+ if(tuning)studio.shape(args,scale,C,0,'body');
+ torso(...args,C,scale);
  coverBelly();
- g.save();g.beginPath();g.rect(0,0,W,F-22);g.clip();
+ g.save();g.beginPath();g.rect(0,0,W,F-22+(tuning?.deskY||0));g.clip();
  try{cueTile(g,im,cueHandsFrame(u),scale,top)}catch{/* no substitute art */}finally{g.restore()}
 }
 function djPlatterAngle(t){
  // The marker follows the same eased single stroke, not a fast Lissajous loop.
- const idle=beat*pi*.5+1.55*sin(beat*pi+pi);
+ const idle=beat*pi*.5+1.55*(tuning?.scratch||1)*sin(beat*pi+pi);
+ if(studio?.solo)return studio.platter(idle);
  if(djCueAt<0)return idle;
  const age=t-djCueAt-cueLead-cueLift;
  if(age>cueHold){
@@ -251,14 +265,15 @@ function djPlatterAngle(t){
   const delta=idle-djCueDisc;return djCueDisc+q*Math.atan2(sin(delta),cos(delta))
  }
  const u=clamp(age/cueHold,0,1),q=u*u*(3-2*u);
- return djCueDisc+.50*sin(tau*q)
+ return djCueDisc+.50*(tuning?.scratch||1)*sin(tau*q)
 }
 let djCueDisc=0;
 function drawDJ(t){
  djTime=t;
  const im=readySprite(shades?'djCool':'dj')||readySprite(shades?'dj':'djCool');
  if(!im){coverBelly();return}
- const scale=mobile?.75:.54,top=F-32-92*scale;
+ const scale=(mobile?.75:.54)*(tuning?.djScale||1),top=F-32-92*scale+(tuning?.djY||0);
+ if(studio?.preview(im,scale,top))return;
  const playing=!$('song').paused;
  if(djQueued&&pose<0&&djCueAt<0&&!djCueWanted){djQueued--;nextDJGesture()}
  // Optional natural flourish only while music plays; no extra atlas is

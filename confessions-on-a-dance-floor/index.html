@@ -82,9 +82,16 @@
 <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="m11 18 8-8 13 14 14-14 8 8-14 14 14 14-8 8-14-14-13 14-8-8 13-14z" fill="#f42a49" stroke="#130a16" stroke-width="4" stroke-linejoin="round"/></svg>
 </button>
 <script src="charms.js?v=dj3"></script>
-<script src="room.js?v=stage6"></script>
-<script src="dancers.js?v=stage6"></script>
+<script src="room.js?v=studio1"></script>
+<script src="dancers.js?v=studio1"></script>
 <script src="tempo.js?v=ios2"></script>
 <script src="import-filter.js?v=imports5"></script>
-<script src="player.js?v=stage6"></script>
+<script src="player.js?v=studio1"></script>
+<script>
+if(new URLSearchParams(location.search).get('editor')==='true'){
+ const panel=document.createElement('script');
+ panel.src='./studio.js?v=1';
+ document.body.append(panel);
+}
+</script>
 </body></html>
